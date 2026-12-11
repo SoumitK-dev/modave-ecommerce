@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MODAVÉ — Wear Your Style. Define Your Identity.</title>
+  <style>
+    * { box-sizing: border-box; font-family: Arial, sans-serif; }
+    body { margin: 0; background: #f4f4f5; color: #18181b; }
+    header { background: #111827; color: #fff; padding: 14px 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+    header h1 { margin: 0; letter-spacing: 2px; font-size: 22px; }
+    header p { margin: 2px 0 0; font-size: 12px; color: #d4d4d8; }
+    .wrap { max-width: 1000px; margin: 16px auto; padding: 0 14px; display: grid; gap: 14px; }
+    .box { background: #fff; padding: 14px 16px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+    h2 { margin: 0 0 10px; font-size: 17px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 12px; margin-top: 10px; }
+    .card { border: 1px solid #e4e4e7; border-radius: 8px; padding: 10px; display: flex; flex-direction: column; justify-content: space-between; gap: 6px; }
+    .card img { width: 100%; height: 115px; object-fit: cover; border-radius: 6px; background: #e4e4e7; }
+    input, select, button { width: 100%; padding: 7px 9px; margin: 3px 0; border-radius: 6px; border: 1px solid #d4d4d8; font-size: 13px; }
+    button { background: #111827; color: #fff; border: none; cursor: pointer; font-weight: bold; }
+    button:hover { background: #374151; }
+    button:disabled { background: #a1a1aa; cursor: not-allowed; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .row > * { flex: 1 1 140px; }
+    .msg { font-size: 13px; font-weight: bold; min-height: 18px; margin: 4px 0; }
+    .line { display: flex; justify-content: space-between; align-items: center; gap: 8px; border-bottom: 1px solid #e4e4e7; padding: 6px 0; font-size: 13px; flex-wrap: wrap; }
+    .btns { display: flex; gap: 4px; }
+    .btns button { width: auto; padding: 4px 8px; }
+    .hits { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .hit-btn { width: auto; background: #eef2ff; color: #1e1b4b; border: 1px solid #c7d2fe; padding: 5px 10px; font-size: 12px; border-radius: 999px; }
+    .hit-btn:hover { background: #e0e7ff; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>MODAVÉ</h1>
+      <p>Wear Your Style. Define Your Identity.</p>
+    </div>
+    <div id="userBadge">Guest</div>
+  </header>
+
+  <div class="wrap">
+    <!-- M1: Auth & Profile -->
+    <div class="box">
+      <h2>1. Account & Profile</h2>
+      <div class="row">
+        <input id="uName" placeholder="Full Name (for Register)" />
+        <input id="uEmail" type="email" placeholder="Email" />
+        <input id="uPass" type="password" placeholder="Password (min 6 chars)" />
+      </div>
+      <div class="row">
+        <button type="button" onclick="register()">Register</button>
+        <button type="button" onclick="login()">Login</button>
+        <button type="button" onclick="logout()">Logout</button>
+      </div>
+      <div class="row" style="margin-top:6px;">
+        <input id="pName" placeholder="Profile Name" />
+        <input id="pAddr" placeholder="Default Shipping Address" />
+        <button type="button" onclick="saveProfile()">Save Profile</button>
+      </div>
+      <p id="authMsg" class="msg"></p>
+      <div id="ordersBox"></div>
+    </div>
+
+    <!-- M2: Catalogue + Live Typeahead Name & Price Bar -->
+    <div class="box">
+      <h2>2. Catalogue</h2>
+      <div class="row">
+        <select id="catFilter" onchange="renderCatalog()">
+          <option value="All">All</option>
+          <option value="Men">Men</option>
+          <option value="Women">Women</option>
+          <option value="Kids">Kids</option>
+<option value="Accessories">Accessories</option>
+        </select>
+        <input id="searchBox" placeholder="Type to see item name & price..." oninput="renderCatalog()" />
+      </div>
+      <div id="liveMatches" class="hits"></div>
+      <div id="catalogGrid" class="grid"></div>
+    </div>
+
+    <!-- M3: Product Details & Variants -->
+    <div class="box" id="detailBox" style="display:none;">
+      <h2>3. Product Details & Variants</h2>
+      <div id="detailView"></div>
+    </div>
+
+    <!-- M4 & M5: Cart & Checkout -->
+    <div class="box">
+      <h2>4 & 5. Cart, Summary & Checkout</h2>
+      <div id="cartView"></div>
+      <p id="summaryText"><strong>Subtotal: ₹0 | Final Payable: ₹0</strong></p>
+      <div class="row">
+        <input id="sName" placeholder="Shipping Name" />
+        <input id="sPhone" placeholder="Phone (10 digits)" />
+        <input id="sAddr" placeholder="Shipping Address" />
+      </div>
+      <button type="button" onclick="checkout()">Place Order</button>
+      <p id="orderMsg" class="msg"></p>
+    </div>
+  </div>
+
+  <script>
+    const svgImg = (label, bg) =>
+      "data:image/svg+xml;utf8," +
+      encodeURIComponent(<svg xmlns='http://www.w3.org/2000/svg' width='300' height='150'><rect width='100%' height='100%' fill='${bg}'/><text x='50%' y='54%' dominant-baseline='middle' text-anchor='middle' fill='#fff' font-family='Arial' font-size='18' font-weight='bold'>${label}</text></svg>);
+
+    const store = JSON.parse(localStorage.getItem("modave_store_v4")  "null")  {
+      users: [],
+      sessionEmail: null,
+      orders: [],
+      cart: [],
+      products: [
+        { id: 1, name: "Oxford Button Shirt", category: "Men", price: 1499, stock: 8, sizes: ["S","M","L","XL"], 	colors: ["White","Blue"], desc: "Crisp cotton shirt for work or smart casuals.", img: svgImg("MEN SHIRT", 	"#1e3a8a") },
+        { id: 2, name: "Relaxed Crew Hoodie", category: "Men", price: 1899, stock: 6, sizes: ["M","L","XL"], 	colors: ["Black","Grey"], desc: "Soft fleece hoodie with clean fit.", img: svgImg("MEN HOODIE", "#	27272a") },
+        { id: 3, name: "Pleated Midi Dress", category: "Women", price: 2399, stock: 7, sizes: ["XS","S","M","L"], 	colors: ["Wine","Black"], desc: "Lightweight dress for day-to-evening wear.", img: svgImg("WOMEN DRESS", 	"#881337") },
+        { id: 4, name: "Cotton Kurta Set", category: "Women", price: 1999, stock: 9, sizes: ["S","M","L","XL"], 	colors: ["Teal","Ivory"], desc: "Breathable kurta with matching bottoms.", img: svgImg("WOMEN KURTA", "#	115e59") },
+        { id: 5, name: "Printed Kids Tee", category: "Kids", price: 699, stock: 10, sizes: ["4Y","6Y","8Y"], 	colors: ["Yellow","White"], desc: "Comfortable cotton tee for everyday play.", img: svgImg("KIDS TEE", 	"#b45309") },
+        { id: 6, name: "Kids Cargo Joggers", category: "Kids", price: 1099, stock: 6, sizes: ["4Y","6Y","8Y"], 	colors: ["Olive","Navy"], desc: "Stretch waist joggers with side pockets.", img: svgImg("KIDS JOGGERS", "#	3f6212") },
+        { id: 7, name: "Leather Waist Belt", category: "Accessories", price: 899, stock: 10, sizes: ["M","L"], 	colors: ["Tan","Black"], desc: "Classic buckle belt for trousers or jeans.", img: svgImg("BELT", "#	451a03") },
+        { id: 8, name: "Canvas Tote Bag", category: "Accessories", price: 1599, stock: 5, sizes: ["One Size"], 	colors: ["Natural","Black"], desc: "Sturdy daily tote with inner pocket.", img: svgImg("TOTE BAG", "#	374151") }
+      ]
+    };
+
+    let activeId = null;
+
+    function save() {
+      localStorage.setItem("modave_store_v4", JSON.stringify(store));
+    }
+
+    function setMsg(id, text, bad = false) {
+      const el = document.getElementById(id);
+      el.textContent = text;
+      el.style.color = bad ? "#dc2626" : "#15803d";
+    }
+
+    function hashPass(p) {
+      let h = 0;
+      for (let i = 0; i < p.length; i++) h = (h * 31 + p.charCodeAt(i)) >>> 0;
+      return "h_" + h.toString(16);
+    }
+
+    function currentUser() {
+      return store.users.find(u => u.email === store.sessionEmail) || null;
+    }
+function register() {
+      const name = document.getElementById("uName").value.trim();
+      const email = document.getElementById("uEmail").value.trim().toLowerCase();
+      const pass = document.getElementById("uPass").value;
+      if (!name  !email.includes("@")  pass.length < 6) {
+        return setMsg("authMsg", "Enter valid name, email, and 6+ char password.", true);
+      }
+      if (store.users.some(u => u.email === email)) {
+        return setMsg("authMsg", "Email already exists.", true);
+      }
+      store.users.push({ name, email, passHash: hashPass(pass), address: "" });
+      store.sessionEmail = email;
+      save();
+      renderAuth();
+      setMsg("authMsg", "Registered and logged in.");
+    }
+
+    function login() {
+      const email = document.getElementById("uEmail").value.trim().toLowerCase();
+      const pass = document.getElementById("uPass").value;
+      const user = store.users.find(u => u.email === email && u.passHash === hashPass(pass));
+      if (!user) return setMsg("authMsg", "Invalid email or password.", true);
+      store.sessionEmail = user.email;
+      save();
+      renderAuth();
+      setMsg("authMsg", "Logged in.");
+    }
+
+    function logout() {
+      store.sessionEmail = null;
+      save();
+      renderAuth();
+      setMsg("authMsg", "Logged out.");
+    }
+
+    function saveProfile() {
+      const user = currentUser();
+      if (!user) return setMsg("authMsg", "Login first to update profile.", true);
+      const name = document.getElementById("pName").value.trim();
+      const addr = document.getElementById("pAddr").value.trim();
+      if (!name) return setMsg("authMsg", "Profile name cannot be empty.", true);
+      user.name = name;
+      user.address = addr;
+      save();
+      renderAuth();
+      setMsg("authMsg", "Profile updated.");
+    }
+
+    function renderAuth() {
+      const user = currentUser();
+      document.getElementById("userBadge").textContent = user ? ${user.name} (${user.email}) : "Guest";
+      document.getElementById("pName").value = user ? user.name : "";
+      document.getElementById("pAddr").value = user ? (user.address || "") : "";
+      if (user) {
+        if (!document.getElementById("sName").value) document.getElementById("sName").value = user.name;
+        if (!document.getElementById("sAddr").value) document.getElementById("sAddr").value = user.address || "";
+      }
+      const myOrders = user ? store.orders.filter(o => o.email === user.email) : [];
+      document.getElementById("ordersBox").innerHTML = myOrders.length
+        ? "<strong>Order History</strong>" + myOrders.map(o =>
+            <div class="line"><span>#${o.id} — ${o.items.map(x => ${x.name} (${x.size}/${x.color}) x${x.qty}).join(", ")}</span><strong>₹${o.total}</strong></div>
+          ).join("")
+        : "";
+    }
+
+    function renderCatalog() {
+      const cat = document.getElementById("catFilter").value;
+      const q = document.getElementById("searchBox").value.trim().toLowerCase();
+      const list = store.products.filter(p =>
+        (cat === "All" || p.category === cat) &&
+        (!q  p.name.toLowerCase().includes(q)  p.desc.toLowerCase().includes(q) || p.category.toLowerCase().includes(q))
+      );
+
+      const hitsEl = document.getElementById("liveMatches");
+      if (!q) {
+        hitsEl.innerHTML = "";
+      } else if (!list.length) {
+        hitsEl.innerHTML = <span style="font-size:12px;color:#dc2626;">No matching items for "${q}"</span>;
+      } else {
+        hitsEl.innerHTML = list.map(p =>
+          <button type="button" class="hit-btn" onclick="openDetails(${p.id})">${p.name} — <strong>₹${p.price}</strong></button>
+        ).join("");
+      }
+
+      document.getElementById("catalogGrid").innerHTML = list.map(p => `
+        <div class="card">
+          <img src="${p.img}" alt="${p.name}" />
+<div><strong>${p.name}</strong> — ₹${p.price}</div>
+          <div style="font-size:12px;color:#52525b;">${p.category} • ${p.stock > 0 ? In Stock (${p.stock}) : "Out of Stock"}</div>
+          <div style="font-size:12px;">${p.desc}</div>
+          <button type="button" onclick="openDetails(${p.id})" ${p.stock <= 0 ? "disabled" : ""}>View & Select Variant</button>
+        </div>
+      ).join("") || "<p>No products found.</p>";
+    }
+
+    function openDetails(id) {
+      const p = store.products.find(x => x.id === id);
+      if (!p || p.stock <= 0) return;
+      activeId = p.id;
+      document.getElementById("detailBox").style.display = "block";
+      document.getElementById("detailView").innerHTML = 
+        <div class="row">
+          <img src="${p.img}" alt="${p.name}" style="max-width:180px;border-radius:6px;" />
+          <div>
+            <strong>${p.name}</strong> (${p.category}) — <strong>₹${p.price}</strong>
+            <p style="margin:4px 0;font-size:13px;">${p.desc}</p>
+            <p style="margin:4px 0;font-size:13px;">Available Stock: <strong>${p.stock}</strong></p>
+            <div class="row">
+              <select id="vSize"><option value="">Size</option>${p.sizes.map(s => <option>${s}</option>).join("")}</select>
+              <select id="vColor"><option value="">Color</option>${p.colors.map(c => <option>${c}</option>).join("")}</select>
+              <input id="vQty" type="number" min="1" max="${p.stock}" value="1" />
+            </div>
+            <button type="button" onclick="addToCart()">Add to Cart</button>
+            <p id="vMsg" class="msg"></p>
+          </div>
+        </div>
+      ;
+    }
+
+    function addToCart() {
+      const p = store.products.find(x => x.id === activeId);
+      const size = document.getElementById("vSize").value;
+      const color = document.getElementById("vColor").value;
+      const qty = parseInt(document.getElementById("vQty").value, 10);
+      if (!p || p.stock <= 0) return setMsg("vMsg", "Product unavailable.", true);
+      if (!size || !color) return setMsg("vMsg", "Select size and color.", true);
+      if (!Number.isInteger(qty) || qty < 1 || qty > p.stock) return setMsg("vMsg", Qty must be 1 to ${p.stock}., true);
+
+      const existing = store.cart.find(c => c.id === p.id && c.size === size && c.color === color);
+      const nextQty = (existing ? existing.qty : 0) + qty;
+      if (nextQty > p.stock) return setMsg("vMsg", Max stock for this item is ${p.stock}., true);
+
+      if (existing) existing.qty = nextQty;
+      else store.cart.push({ id: p.id, name: p.name, price: p.price, size, color, qty });
+
+      save();
+      renderCart();
+      setMsg("vMsg", "Added to cart.");
+    }
+
+    function changeQty(idx, delta) {
+      const item = store.cart[idx];
+      const p = store.products.find(x => x.id === item.id);
+      const next = item.qty + delta;
+      if (next <= 0) store.cart.splice(idx, 1);
+      else if (!p || next > p.stock) return setMsg("orderMsg", Only ${p ? p.stock : 0} in stock., true);
+      else item.qty = next;
+      save();
+      renderCart();
+    }
+
+    function removeCart(idx) {
+      store.cart.splice(idx, 1);
+      save();
+      renderCart();
+    }
+
+    function renderCart() {
+      if (!store.cart.length) {
+        document.getElementById("cartView").innerHTML = "<p>Cart is empty.</p>";
+        document.getElementById("summaryText").innerHTML = "<strong>Subtotal: ₹0 | Final Payable: ₹0</strong>";
+        return;
+      }
+      let total = 0;
+      document.getElementById("cartView").innerHTML = store.cart.map((c, i) => {
+        const sub = c.price * c.qty;
+        total += sub;
+        return 
+          <div class="line">
+            <span>${c.name} (${c.size}, ${c.color}) — ₹${c.price} × ${c.qty} = <strong>₹${sub}</strong></span>
+<div class="btns">
+              <button type="button" onclick="changeQty(${i},-1)">-</button>
+              <button type="button" onclick="changeQty(${i},1)">+</button>
+              <button type="button" onclick="removeCart(${i})">Remove</button>
+            </div>
+          </div>
+        ;
+      }).join("");
+      document.getElementById("summaryText").innerHTML = <strong>Subtotal: ₹${total} | Final Payable: ₹${total}</strong>;
+    }
+
+    function checkout() {
+      const name = document.getElementById("sName").value.trim();
+      const phone = document.getElementById("sPhone").value.trim();
+      const addr = document.getElementById("sAddr").value.trim();
+      if (!store.cart.length) return setMsg("orderMsg", "Cart is empty.", true);
+      if (!name || phone.replace(/\D/g, "").length < 10 || !addr) {
+        return setMsg("orderMsg", "Enter shipping name, 10-digit phone, and address.", true);
+      }
+
+      let total = 0;
+      for (const item of store.cart) {
+        const p = store.products.find(x => x.id === item.id);
+        if (!p || item.qty > p.stock) return setMsg("orderMsg", Insufficient stock for ${item.name}., true);
+        total += p.price * item.qty;
+      }
+      for (const item of store.cart) {
+        const p = store.products.find(x => x.id === item.id);
+        p.stock -= item.qty;
+      }
+
+      const order = {
+        id: "MDV-" + Date.now().toString().slice(-5),
+        email: store.sessionEmail || "guest",
+        name,
+        phone,
+        addr,
+        items: [...store.cart],
+        total
+      };
+      store.orders.unshift(order);
+      store.cart = [];
+      save();
+      renderCart();
+      renderCatalog();
+      renderAuth();
+      document.getElementById("detailBox").style.display = "none";
+      setMsg("orderMsg", Order ${order.id} confirmed for ${name} — Final Payable: ₹${total}`);
+    }
+
+    renderAuth();
+    renderCatalog();
+    renderCart();
+  </script>
+</body>
+</html>
